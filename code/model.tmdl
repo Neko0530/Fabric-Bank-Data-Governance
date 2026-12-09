@@ -1,0 +1,72 @@
+createOrReplace
+
+	relationship rel_txn_branch
+		fromColumn: vw_gov_transactions.Branch
+		toColumn: vw_gov_branch.Branch
+
+	relationship rel_branch_zone
+		fromColumn: vw_gov_branch.Zone
+		toColumn: vw_gov_zone.Zone
+
+	relationship rel_roles_zone
+		fromColumn: vw_gov_roles.Zone
+		toColumn: vw_gov_zone.Zone
+
+	ref table vw_gov_transactions
+
+		measure 'Total Transactions' = COUNTROWS(vw_gov_transactions)
+			formatString: #,0
+			displayFolder: KPIs
+
+		measure 'Total Amount INR' = SUM(vw_gov_transactions[TransactionAmountINR])
+			formatString: #,0
+			displayFolder: KPIs
+
+		measure Customers = DISTINCTCOUNT(vw_gov_transactions[CustomerID])
+			formatString: #,0
+			displayFolder: KPIs
+
+		measure 'Compliant Txns' = CALCULATE([Total Transactions], vw_gov_transactions[Status] = "Compliant")
+			formatString: #,0
+			displayFolder: Quality
+
+		measure 'Needs Review Txns' = CALCULATE([Total Transactions], vw_gov_transactions[Status] = "Needs Review")
+			formatString: #,0
+			displayFolder: Quality
+
+		measure 'Compliance Score' = DIVIDE([Compliant Txns], [Total Transactions])
+			formatString: 0.0%
+			displayFolder: Quality
+
+		measure 'High Risk Txns' = CALCULATE([Total Transactions], vw_gov_transactions[RiskLevel] = "High")
+			formatString: #,0
+			displayFolder: Risk
+
+		measure 'High Risk %' = DIVIDE([High Risk Txns], [Total Transactions])
+			formatString: 0.0%
+			displayFolder: Risk
+
+		measure 'Restricted Txns' = CALCULATE([Total Transactions], vw_gov_transactions[Classification] = "Restricted")
+			formatString: #,0
+			displayFolder: Risk
+
+		measure 'Data Owners' = CALCULATE(COUNTROWS(vw_gov_roles), vw_gov_roles[RoleLevel] = 2)
+			formatString: 0
+			displayFolder: Governance
+
+		measure 'Data Stewards' = CALCULATE(COUNTROWS(vw_gov_roles), vw_gov_roles[RoleLevel] = 3)
+			formatString: 0
+			displayFolder: Governance
+
+		measure 'Compliance Status' = IF(ISBLANK([Compliance Score]), BLANK(), IF([Compliance Score] >= 0.95, "On Track", IF([Compliance Score] >= 0.9, "Watch", "Action Needed")))
+			displayFolder: Governance
+
+		measure 'Compliance Color' = IF(ISBLANK([Compliance Score]), BLANK(), IF([Compliance Score] >= 0.95, "#14B8A6", IF([Compliance Score] >= 0.9, "#F59E0B", "#EF4444")))
+			displayFolder: Governance
+
+		measure 'Recommended Action' = IF(ISBLANK([Compliance Score]), BLANK(), IF([Compliance Score] < 0.95, "Data Owner: fix missing customer details", IF([High Risk %] > 0.02, "Data Steward: review high-value transactions", "Healthy: keep quarterly review")))
+			displayFolder: Governance
+
+		measure 'Drill Title' = "Branch deep dive: " & SELECTEDVALUE(vw_gov_branch[Branch], "All branches")
+			displayFolder: Governance
+
